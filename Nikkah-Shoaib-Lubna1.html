@@ -1223,6 +1223,18 @@ body.is-gated .side-fab{pointer-events:none}
 .side-fab .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(198,166,100,.25)}
 body.side-bride .side-fab{background:linear-gradient(180deg,#C98D80,#B4705F);border-color:rgba(255,255,255,.5)}
 .side-fab b{font-weight:400;color:#F3E2B3}
+.music-fab{position:fixed;left:16px;bottom:16px;z-index:50;display:inline-flex;align-items:center;gap:.55rem;height:44px;padding:0 1rem;border-radius:999px;cursor:pointer;
+  font:600 10.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#FAF7F2;border:1px solid rgba(198,166,100,.7);
+  background:linear-gradient(180deg,var(--deep-2),var(--deep));box-shadow:0 10px 24px -8px rgba(0,0,0,.45);opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}
+body:not(.is-gated) .music-fab{opacity:1;transform:none}
+body.is-gated .music-fab{pointer-events:none}
+body.side-bride .music-fab{background:linear-gradient(180deg,#C98D80,#B4705F);border-color:rgba(255,255,255,.5)}
+.music-fab .eq{display:inline-flex;align-items:flex-end;gap:2.5px;height:13px;width:14px;justify-content:center}
+.music-fab .eq i{display:block;width:2.5px;height:4px;border-radius:2px;background:var(--gold);transition:height .25s,opacity .25s;opacity:.6}
+.music-fab.playing .eq i{opacity:1;animation:eqBar .9s ease-in-out infinite alternate}
+.music-fab.playing .eq i:nth-child(2){animation-delay:.22s}
+.music-fab.playing .eq i:nth-child(3){animation-delay:.44s}
+@keyframes eqBar{0%{height:4px}100%{height:13px}}
 
 /* ---------- Mobile polish ---------- */
 @media(max-width:600px){
@@ -1293,6 +1305,8 @@ body.side-bride .side-fab{background:linear-gradient(180deg,#C98D80,#B4705F);bor
   .side-fab{top:12px;bottom:auto;right:12px;width:42px;height:42px;padding:0;justify-content:center}
   .side-fab #sideChipText,.side-fab .dot{display:none}
   .side-fab b{font-size:18px}
+  .music-fab{top:12px;bottom:auto;left:12px;width:42px;height:42px;padding:0;justify-content:center}
+  .music-fab #musicLabel{display:none}
   .foot-regards{font-size:42px}
 }
 
@@ -1505,6 +1519,15 @@ body::after{display:none!important}                         /* full-screen grain
 <button class="side-fab" id="sideChip" type="button" aria-label="Switch between Groom's and Bride's side">
   <span class="dot"></span><span id="sideChipText">Groom's Side</span><b>⇄</b>
 </button>
+
+<!-- Floating background music control -->
+<button class="music-fab" id="musicBtn" type="button" aria-label="Play or pause background music" aria-pressed="false">
+  <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span id="musicLabel">Music</span>
+</button>
+<audio id="bgMusic" loop preload="auto" playsinline>
+  <source src="image/WhatsApp%20Audio%202026-12-03%20at%204.47.18%20PM.mp4" type="audio/mp4">
+</audio>
 
 <main>
 <!-- ═════════════ HERO : the invitation card ═════════════ -->
@@ -2015,11 +2038,76 @@ body::after{display:none!important}                         /* full-screen grain
     updateShare();
   }
 
+  /* ---------- Background music ---------- */
+  const bgMusic = $("#bgMusic");
+  const musicBtn = $("#musicBtn");
+  const musicLabel = $("#musicLabel");
+  let userPausedMusic = false;
+  let resumeOnVisible = false;
+
+  function syncMusicUI() {
+    const playing = !!(bgMusic && !bgMusic.paused);
+    if (musicBtn) {
+      musicBtn.classList.toggle("playing", playing);
+      musicBtn.setAttribute("aria-pressed", String(playing));
+    }
+    if (musicLabel) musicLabel.textContent = playing ? "Playing" : "Music";
+  }
+
+  function startMusic() {
+    if (!bgMusic || userPausedMusic) return;
+    const p = bgMusic.play();
+    if (p && typeof p.then === "function") p.then(syncMusicUI).catch(syncMusicUI);
+    else syncMusicUI();
+  }
+
+  function stopMusic(reset = false) {
+    if (!bgMusic) return;
+    if (!bgMusic.paused) bgMusic.pause();
+    if (reset) {
+      try { bgMusic.currentTime = 0; } catch {}
+    }
+    syncMusicUI();
+  }
+
+  if (bgMusic) {
+    bgMusic.addEventListener("play", syncMusicUI);
+    bgMusic.addEventListener("pause", syncMusicUI);
+  }
+  if (musicBtn) {
+    musicBtn.addEventListener("click", () => {
+      if (!bgMusic) return;
+      if (bgMusic.paused) {
+        userPausedMusic = false;
+        startMusic();
+      } else {
+        userPausedMusic = true;
+        resumeOnVisible = false;
+        stopMusic(false);
+      }
+    });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!bgMusic) return;
+    if (document.hidden || document.visibilityState !== "visible") {
+      resumeOnVisible = !bgMusic.paused && !userPausedMusic;
+      stopMusic(false);
+    } else if (resumeOnVisible && !userPausedMusic && !body.classList.contains("is-gated")) {
+      resumeOnVisible = false;
+      startMusic();
+    }
+  });
+  addEventListener("pagehide", () => { resumeOnVisible = false; stopMusic(true); });
+  addEventListener("beforeunload", () => { resumeOnVisible = false; stopMusic(true); });
+  document.addEventListener("freeze", () => { resumeOnVisible = false; stopMusic(false); });
+
   /* ---------- Entry gate ---------- */
   function openFrom(choice, portal) {
     gate.classList.add("choosing");
     portal.classList.add("chosen");
     applySide(choice, false);
+    startMusic();
     setTimeout(() => {
       gate.classList.add("opened");
       body.classList.remove("is-gated");

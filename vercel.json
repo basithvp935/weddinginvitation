@@ -5,7 +5,7 @@
       "destination": "/Nikkah-Shoaib-Lubna1.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!image/|.*\\..*).*)",
       "destination": "/Nikkah-Shoaib-Lubna1.html"
     }
   ]
