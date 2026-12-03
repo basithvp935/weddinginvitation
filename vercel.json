@@ -1,0 +1,13 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/Nikkah-Shoaib-Lubna1.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/Nikkah-Shoaib-Lubna1.html"
+    }
+  ]
+}
+
